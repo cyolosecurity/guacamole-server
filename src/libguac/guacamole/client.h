@@ -373,6 +373,9 @@ void guac_client_stop(guac_client* client);
  * cooperative signal, and can be ignored by the client or the hosting
  * daemon. The message given will be logged to the system logs.
  *
+ * The error is sent with guac_client_send_error(), and the restrictions on
+ * calling that function apply to this function as well.
+ *
  * @param client The proxy client to signal to stop.
  * @param status The status to send over the Guacamole protocol.
  * @param format A printf-style format string to log.
@@ -387,6 +390,9 @@ void guac_client_abort(guac_client* client, guac_protocol_status status,
  * cooperative signal, and can be ignored by the client or the hosting
  * daemon. The message given will be logged to the system logs.
  *
+ * The error is sent with guac_client_send_error(), and the restrictions on
+ * calling that function apply to this function as well.
+ *
  * @param client The proxy client to signal to stop.
  * @param status The status to send over the Guacamole protocol.
  * @param format A printf-style format string to log.
@@ -395,6 +401,34 @@ void guac_client_abort(guac_client* client, guac_protocol_status status,
  */
 void vguac_client_abort(guac_client* client, guac_protocol_status status,
         const char* format, va_list ap);
+
+/**
+ * Sends an "error" instruction to every user of the given client, including
+ * users which have joined but are still pending. Each user receives the
+ * instruction exactly once.
+ *
+ * Pending users are promoted only after their join pending handler has
+ * completed, and this function blocks until any promotion in progress has
+ * finished. It therefore MUST NOT be called:
+ *
+ *  - While holding any lock which the join pending handler of the client
+ *    acquires, unless both hold that lock for reading only.
+ *
+ *  - From within a callback of guac_client_foreach_user(),
+ *    guac_client_for_owner(), or guac_client_for_user(), as promotion
+ *    modifies the list of connected users.
+ *
+ * @param client
+ *     The client whose users should receive the error.
+ *
+ * @param message
+ *     A human-readable description of the error.
+ *
+ * @param status
+ *     The status code of the error.
+ */
+void guac_client_send_error(guac_client* client, const char* message,
+        guac_protocol_status status);
 
 /**
  * Allocates a new buffer (invisible layer). An arbitrary index is

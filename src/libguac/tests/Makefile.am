@@ -37,6 +37,7 @@ noinst_HEADERS =                     \
     assert-signal.h
 
 test_libguac_SOURCES =               \
+    client/abort.c                   \
     client/buffer_pool.c             \
     client/layer_pool.c              \
     id/generate.c                    \
@@ -74,7 +75,8 @@ test_libguac_CFLAGS =       \
 
 test_libguac_LDADD = \
     @CUNIT_LIBS@     \
-    @LIBGUAC_LTLIB@
+    @LIBGUAC_LTLIB@  \
+    @PTHREAD_LIBS@
 
 #
 # Autogenerate test runner

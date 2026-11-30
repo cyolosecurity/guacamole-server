@@ -400,6 +400,74 @@ void guac_client_stop(guac_client* client) {
     client->state = GUAC_CLIENT_STOPPING;
 }
 
+/**
+ * The description and status code of an error being sent to the users of a
+ * client.
+ */
+typedef struct guac_client_error {
+
+    /**
+     * The human-readable description of the error.
+     */
+    const char* message;
+
+    /**
+     * The status code of the error.
+     */
+    guac_protocol_status status;
+
+} guac_client_error;
+
+/**
+ * Callback for guac_client_foreach_pending_user() which sends an "error"
+ * instruction to the given user over that user's own socket.
+ *
+ * @param user
+ *     The user that should receive the error.
+ *
+ * @param data
+ *     A pointer to the guac_client_error describing the error to send.
+ *
+ * @return
+ *     Always NULL.
+ */
+static void* guac_client_send_error_to_user(guac_user* user, void* data) {
+
+    const guac_client_error* error = (const guac_client_error*) data;
+
+    guac_protocol_send_error(user->socket, error->message, error->status);
+    guac_socket_flush(user->socket);
+
+    return NULL;
+
+}
+
+void guac_client_send_error(guac_client* client, const char* message,
+        guac_protocol_status status) {
+
+    guac_client_error error = {
+        .message = message,
+        .status = status
+    };
+
+    /* Pending users are promoted with this lock held for writing, for as long
+     * as synchronizing their connection state takes. Holding it here keeps
+     * every user on exactly one of the two lists until both lists have been
+     * written to. It must be acquired before any socket-level lock, as that
+     * is the order in which promotion acquires them. */
+    guac_rwlock_acquire_read_lock(&(client->__pending_users_lock));
+
+    /* The broadcast socket of the client does not reach pending users */
+    guac_client_foreach_pending_user(client,
+            guac_client_send_error_to_user, &error);
+
+    guac_protocol_send_error(client->socket, message, status);
+    guac_socket_flush(client->socket);
+
+    guac_rwlock_release_lock(&(client->__pending_users_lock));
+
+}
+
 void vguac_client_abort(guac_client* client, guac_protocol_status status,
         const char* format, va_list ap) {
 
@@ -410,10 +478,7 @@ void vguac_client_abort(guac_client* client, guac_protocol_status status,
         vguac_client_log(client, GUAC_LOG_ERROR, format, ap);
 
         /* Send error immediately, limit information given */
-        guac_protocol_send_error(client->socket, "Aborted. See logs.", status);
-        guac_socket_flush(client->socket);
-        guac_protocol_send_error(client->pending_socket, "Aborted. See logs.", status);
-        guac_socket_flush(client->pending_socket);
+        guac_client_send_error(client, "Aborted. See logs.", status);
 
         /* Stop client */
         guac_client_stop(client);

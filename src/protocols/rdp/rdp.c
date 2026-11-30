@@ -505,11 +505,16 @@ static int guac_rdp_handle_connection(guac_client* client) {
     rdp_inst->ContextSize = sizeof(rdp_freerdp_context);
 
     if (!freerdp_context_new(rdp_inst)) {
+
+        /* The join pending handler needs read access to this lock, and
+         * aborting waits for that handler */
+        guac_rwlock_release_lock(&(rdp_client->lock));
+
         guac_client_abort(client, GUAC_PROTOCOL_STATUS_SERVER_ERROR,
                 "FreeRDP initialization failed before connecting. Please "
                 "check for errors earlier in the logs and/or enable "
                 "debug-level logging for guacd.");
-        goto fail;
+        return 1;
     }
 
     ((rdp_freerdp_context*) rdp_inst->context)->client = client;
