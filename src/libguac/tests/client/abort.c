@@ -50,6 +50,15 @@
 #define ABORT_TEST_SETTLE_TIME 100
 
 /**
+ * The number of milliseconds to wait before freeing a client. The timer
+ * callback which promotes pending users still uses the client briefly after
+ * promotion has completed, and guac_client_free() does not wait for that
+ * callback to return. This MUST remain well below the interval at which the
+ * callback runs, such that the client is freed before the callback runs again.
+ */
+#define ABORT_TEST_FREE_DELAY 20
+
+/**
  * A client having exactly one user, whose socket is the write end of a pipe.
  */
 typedef struct abort_test {
@@ -285,6 +294,9 @@ static void abort_test_verify_and_free(abort_test* test,
     buffer[offset] = '\0';
 
     CU_ASSERT_STRING_EQUAL(buffer, expected);
+
+    /* The callback which promoted the user may not have returned yet */
+    guac_timestamp_msleep(ABORT_TEST_FREE_DELAY);
 
     guac_client_remove_user(test->client, test->user);
     guac_socket_free(test->user->socket);
