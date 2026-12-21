@@ -27,10 +27,12 @@ AUTOMAKE_OPTIONS = foreign
 ACLOCAL_AMFLAGS = -I m4
 
 lib_LTLIBRARIES = libguac-client-vnc.la
+SUBDIRS = . tests
 
 libguac_client_vnc_la_SOURCES = \
     argv.c                      \
     auth.c                      \
+    auth_status.c               \
     client.c                    \
     clipboard.c                 \
     cursor.c                    \
@@ -44,6 +46,7 @@ libguac_client_vnc_la_SOURCES = \
 noinst_HEADERS =      \
     argv.h            \
     auth.h            \
+    auth_status.h     \
     client.h          \
     clipboard.h       \
     cursor.h          \

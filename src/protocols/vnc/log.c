@@ -19,6 +19,7 @@
 
 #include "config.h"
 
+#include "auth_status.h"
 #include "client.h"
 #include "common/iconv.h"
 #include "common/surface.h"
@@ -46,6 +47,8 @@ void guac_vnc_client_log_info(const char* format, ...) {
     vsnprintf(message, sizeof(message), format, args);
     va_end(args);
 
+    guac_vnc_note_connect_message(message);
+
     /* Log to syslog */
     syslog(LOG_INFO, "%s", message);
 
@@ -61,8 +64,9 @@ void guac_vnc_client_log_error(const char* format, ...) {
     vsnprintf(message, sizeof(message), format, args);
     va_end(args);
 
+    guac_vnc_note_connect_message(message);
+
     /* Log to syslog */
     syslog(LOG_ERR, "%s", message);
 
 }
-
