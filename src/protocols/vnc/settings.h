@@ -305,6 +305,12 @@ typedef struct guac_vnc_settings {
      */
     int wol_wait_time;
 
+    /**
+     * Whether guacd should request a non-incremental full framebuffer update
+     * after a VNC update that contained no pixel data.
+     */
+    bool force_full_update;
+
 } guac_vnc_settings;
 
 /**

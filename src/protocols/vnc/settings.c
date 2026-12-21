@@ -94,6 +94,7 @@ const char* GUAC_VNC_CLIENT_ARGS[] = {
     "wol-wait-time",
 
     "force-lossless",
+    "force-full-update",
     NULL
 };
 
@@ -382,6 +383,15 @@ enum VNC_ARGS_IDX {
      */
     IDX_FORCE_LOSSLESS,
 
+    /**
+     * "true" if guacd should request a non-incremental full framebuffer update
+     * after a VNC update that contained no pixel data. Some servers, including
+     * UltraVNC 1.3.2, answer the initial full request with only an
+     * ExtendedDesktopSize rectangle. libvncclient then asks only for changes,
+     * so the unchanged desktop is never sent. The default is false.
+     */
+    IDX_FORCE_FULL_UPDATE,
+
     VNC_ARGS_COUNT
 };
 
@@ -445,6 +455,11 @@ guac_vnc_settings* guac_vnc_parse_args(guac_user* user,
     settings->lossless =
         guac_user_parse_args_boolean(user, GUAC_VNC_CLIENT_ARGS, argv,
                 IDX_FORCE_LOSSLESS, false);
+
+    /* Request a full frame after an update that carried no pixels */
+    settings->force_full_update =
+        guac_user_parse_args_boolean(user, GUAC_VNC_CLIENT_ARGS, argv,
+                IDX_FORCE_FULL_UPDATE, false);
 
 #ifdef ENABLE_VNC_REPEATER
     /* Set repeater parameters if specified */

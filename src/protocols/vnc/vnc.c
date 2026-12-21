@@ -66,6 +66,8 @@ GCRY_THREAD_OPTION_PTHREAD_IMPL;
 
 char* GUAC_VNC_CLIENT_KEY = "GUAC_VNC";
 
+static void guac_vnc_finished_frame(rfbClient* rfb_client);
+
 #ifdef ENABLE_VNC_TLS_LOCKING
 /**
  * A callback function that is called by the VNC library prior to writing
@@ -138,6 +140,7 @@ rfbClient* guac_vnc_get_client(guac_client* client) {
     /* Framebuffer update handler */
     rfb_client->GotFrameBufferUpdate = guac_vnc_update;
     rfb_client->GotCopyRect = guac_vnc_copyrect;
+    rfb_client->FinishedFrameBufferUpdate = guac_vnc_finished_frame;
 
 #ifdef ENABLE_VNC_TLS_LOCKING
     /* TLS Locking and Unlocking */
@@ -263,6 +266,44 @@ static int guac_vnc_wait_for_messages(rfbClient* rfb_client, int timeout) {
 
     /* If no data on buffer, wait for data on socket */
     return WaitForMessage(rfb_client, timeout);
+
+}
+
+/**
+ * Called after libvncclient finishes one framebuffer update and has already
+ * sent the next incremental request. When force-full-update is enabled and the
+ * update contained no pixels, ask the server for the full frame once. UltraVNC
+ * 1.3.2 uses the first full request for ExtendedDesktopSize and then sends only
+ * changed rectangles, which leaves the rest of the screen black.
+ */
+static void guac_vnc_finished_frame(rfbClient* rfb_client) {
+
+    guac_client* client = rfbClientGetClientData(rfb_client, GUAC_VNC_CLIENT_KEY);
+    guac_vnc_client* vnc_client = (guac_vnc_client*) client->data;
+
+    if (vnc_client->settings->force_full_update
+            && !vnc_client->pixel_update_seen
+            && !vnc_client->awaiting_full_update
+            && rfb_client->width > 0
+            && rfb_client->height > 0) {
+
+        guac_client_log(client, GUAC_LOG_DEBUG,
+                "VNC update contained no pixel data; requesting a full frame.");
+
+        if (!SendFramebufferUpdateRequest(rfb_client, 0, 0,
+                rfb_client->width, rfb_client->height, FALSE)) {
+            guac_client_abort(client, GUAC_PROTOCOL_STATUS_UPSTREAM_ERROR,
+                    "Unable to request a full VNC frame.");
+        }
+        else
+            vnc_client->awaiting_full_update = 1;
+
+    }
+
+    if (vnc_client->pixel_update_seen)
+        vnc_client->awaiting_full_update = 0;
+
+    vnc_client->pixel_update_seen = 0;
 
 }
 
