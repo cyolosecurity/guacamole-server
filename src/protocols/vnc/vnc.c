@@ -20,6 +20,7 @@
 #include "config.h"
 
 #include "auth.h"
+#include "auth_status.h"
 #include "client.h"
 #include "clipboard.h"
 #include "common/clipboard.h"
@@ -298,11 +299,15 @@ void* guac_vnc_client_thread(void* data) {
     rfbClientErr = guac_vnc_client_log_error;
 
     /* Attempt connection */
+    guac_vnc_connect_failure_reset();
     rfbClient* rfb_client = guac_vnc_get_client(client);
     int retries_remaining = settings->retries;
 
-    /* If unsuccessful, retry as many times as specified */
-    while (!rfb_client && retries_remaining > 0) {
+    /* If unsuccessful, retry as many times as specified. A rejected password
+     * is not retried: another attempt with the same credentials cannot
+     * succeed, and repeated failures can lock the VNC server. */
+    while (!rfb_client && retries_remaining > 0
+            && !guac_vnc_connect_auth_failed()) {
 
         guac_client_log(client, GUAC_LOG_INFO,
                 "Connect failed. Waiting %ims before retrying...",
@@ -310,6 +315,7 @@ void* guac_vnc_client_thread(void* data) {
 
         /* Wait for given interval then retry */
         guac_timestamp_msleep(GUAC_VNC_CONNECT_INTERVAL);
+        guac_vnc_connect_failure_reset();
         rfb_client = guac_vnc_get_client(client);
         retries_remaining--;
 
@@ -317,8 +323,15 @@ void* guac_vnc_client_thread(void* data) {
 
     /* If the final connect attempt fails, return error */
     if (!rfb_client) {
-        guac_client_abort(client, GUAC_PROTOCOL_STATUS_UPSTREAM_NOT_FOUND,
-                "Unable to connect to VNC server.");
+        if (guac_vnc_connect_auth_failed()) {
+            guac_client_log(client, GUAC_LOG_INFO,
+                    "VNC authentication failed.");
+            guac_client_abort(client, GUAC_PROTOCOL_STATUS_CLIENT_UNAUTHORIZED,
+                    "Authentication failure (invalid credentials?)");
+        }
+        else
+            guac_client_abort(client, GUAC_PROTOCOL_STATUS_UPSTREAM_NOT_FOUND,
+                    "Unable to connect to VNC server.");
         return NULL;
     }
 
