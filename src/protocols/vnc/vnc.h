@@ -81,6 +81,19 @@ typedef struct guac_vnc_client {
     int copy_rect_used;
 
     /**
+     * Whether the framebuffer update currently being handled included a pixel
+     * rectangle or a CopyRect. Pseudo-encodings such as ExtendedDesktopSize do
+     * not set this.
+     */
+    int pixel_update_seen;
+
+    /**
+     * Whether a recovery full-frame request has been sent and the matching
+     * pixel update has not yet arrived.
+     */
+    int awaiting_full_update;
+
+    /**
      * Client settings, parsed from args.
      */
     guac_vnc_settings* settings;

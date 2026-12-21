@@ -62,6 +62,9 @@ void guac_vnc_update(rfbClient* client, int x, int y, int w, int h) {
     unsigned int fb_stride;
     unsigned char* fb_row_current;
 
+    /* A decoded rectangle means this update carried pixel data. */
+    vnc_client->pixel_update_seen = 1;
+
     /* Ignore extra update if already handled by copyrect */
     if (vnc_client->copy_rect_used) {
         vnc_client->copy_rect_used = 0;
@@ -150,6 +153,7 @@ void guac_vnc_copyrect(rfbClient* client, int src_x, int src_y, int w, int h, in
             vnc_client->display->default_surface, dest_x, dest_y);
 
     vnc_client->copy_rect_used = 1;
+    vnc_client->pixel_update_seen = 1;
 
 }
 
