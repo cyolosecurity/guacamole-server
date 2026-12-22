@@ -43,6 +43,7 @@
 #include <guacamole/recording.h>
 #include <guacamole/socket.h>
 #include <guacamole/timestamp.h>
+#include <guacamole/user.h>
 #include <guacamole/wol.h>
 #include <openssl/err.h>
 #include <openssl/ssl.h>
@@ -309,6 +310,21 @@ void audit(guac_client* client, char* buffer) {
     }
 }
 
+/* An internal instruction is consumed by IDAC, including older versions
+ * which ignore unknown internal messages. Do not broadcast to observers. */
+static void* notify_ssh_connected(guac_user* owner, void* data) {
+    if (owner == NULL)
+        return NULL;
+
+    guac_socket_instruction_begin(owner->socket);
+    int result = guac_socket_write_string(owner->socket, "0.,13.ssh-connected;");
+    guac_socket_instruction_end(owner->socket);
+    if (result || guac_socket_flush(owner->socket))
+        guac_client_log(owner->client, GUAC_LOG_WARNING,
+                "Unable to notify owner of SSH connection.");
+    return NULL;
+}
+
 void* ssh_client_thread(void* data) {
     guac_client* client = (guac_client*) data;
     guac_ssh_client* ssh_client = (guac_ssh_client*) client->data;
@@ -548,6 +564,7 @@ void* ssh_client_thread(void* data) {
 
     /* Logged in */
     guac_client_log(client, GUAC_LOG_INFO, "SSH connection successful.");
+    guac_client_for_owner(client, notify_ssh_connected, NULL);
     guac_terminal_start(ssh_client->term);
 
     /* Start input thread */
